@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -16,39 +17,25 @@
 
         body {
             margin: 0;
-            background: #f7f5f1;
-            color: #292929;
+            background: #FAF4F0;
+            color: #514044;
             font-family: 'Poppins', sans-serif;
         }
 
         .navbar {
-            background: #252c3a;
+            background: #C98791;
             padding: 18px 0;
+            box-shadow: 0 3px 12px rgba(120, 70, 80, 0.10);
         }
 
         .navbar-brand {
-            color: white;
-            font-size: 23px;
-            font-weight: 700;
-        }
-
-        .hero {
-            background: linear-gradient(120deg, #252c3a, #53647e);
-            color: white;
-            padding: 75px 20px;
-            text-align: center;
-        }
-
-        .hero h1 {
-            font-family: 'Playfair Display', serif;
-            font-size: 48px;
-            margin-bottom: 15px;
-        }
-
-        .hero p {
-            color: #e0e4ed;
-            font-size: 16px;
-        }
+    color: white;
+    font-size: 23px;
+    font-weight: 700;
+    text-align: center;
+    width: 100%;
+    display: block;
+}
 
         .contenedor {
             max-width: 1200px;
@@ -65,11 +52,19 @@
 
         .busqueda input,
         .busqueda select {
-            border: 1px solid #ddd;
+            border: 1px solid #E8CDD0;
             padding: 14px;
-            border-radius: 10px;
-            background: white;
+            border-radius: 12px;
+            background: #FFFCFA;
             outline: none;
+            color: #514044;
+            transition: .3s;
+        }
+
+        .busqueda input:focus,
+        .busqueda select:focus {
+            border-color: #C98791;
+            box-shadow: 0 0 0 3px rgba(201, 135, 145, .15);
         }
 
         .busqueda input {
@@ -81,14 +76,8 @@
             min-width: 190px;
         }
 
-        .titulo-seccion {
-            font-family: 'Playfair Display', serif;
-            font-size: 30px;
-            margin-bottom: 8px;
-        }
-
         .subtitulo {
-            color: #777;
+            color: #947B78;
             margin-bottom: 28px;
         }
 
@@ -99,23 +88,24 @@
         }
 
         .libro {
-            background: white;
-            border-radius: 15px;
+            background: #FFFCFA;
+            border-radius: 18px;
             overflow: hidden;
-            box-shadow: 0 5px 20px rgba(0,0,0,.06);
+            box-shadow: 0 5px 20px rgba(150, 100, 105, .09);
             transition: .3s;
+            border: 1px solid #F1E3DF;
         }
 
         .libro:hover {
             transform: translateY(-7px);
-            box-shadow: 0 12px 25px rgba(0,0,0,.12);
+            box-shadow: 0 12px 25px rgba(185, 121, 133, .20);
         }
 
         .portada {
             height: 290px;
             width: 100%;
             object-fit: contain;
-            background: #eeeae3;
+            background: #F1E4DA;
             padding: 12px;
         }
 
@@ -127,31 +117,33 @@
             font-size: 17px;
             font-weight: 700;
             margin-bottom: 8px;
+            color: #754D55;
         }
 
         .autor {
-            color: #777;
+            color: #947B78;
             font-size: 14px;
             margin-bottom: 13px;
         }
 
         .genero {
             display: inline-block;
-            background: #e9edf5;
-            color: #35445e;
+            background: #F4DDE0;
+            color: #985C68;
             padding: 6px 12px;
             border-radius: 20px;
             font-size: 12px;
             margin-bottom: 10px;
+            font-weight: 600;
         }
 
         .anio {
-            color: #777;
+            color: #947B78;
             font-size: 13px;
         }
 
         .contador {
-            color: #53647e;
+            color: #B97985;
             font-weight: 600;
             margin-bottom: 20px;
         }
@@ -159,25 +151,37 @@
         .mensaje {
             grid-column: 1 / -1;
             text-align: center;
-            background: white;
-            border-radius: 12px;
+            background: #FFFCFA;
+            border-radius: 15px;
             padding: 35px;
-            color: #777;
+            color: #947B78;
+            border: 1px solid #F1E3DF;
+        }
+
+        .btn-dark {
+            background: #B97985;
+            border-color: #B97985;
+            color: white;
+        }
+
+        .btn-dark:hover {
+            background: #985C68;
+            border-color: #985C68;
         }
 
         footer {
-            background: #252c3a;
+            background: #B97985;
             color: white;
             text-align: center;
             padding: 25px;
             margin-top: 50px;
         }
 
-        @media(max-width: 600px) {
-            .hero h1 {
-                font-size: 34px;
-            }
+        footer p {
+            margin: 0;
+        }
 
+        @media(max-width: 600px) {
             .busqueda {
                 flex-direction: column;
             }
@@ -194,16 +198,11 @@
 
 <nav class="navbar">
     <div class="container">
-        <span class="navbar-brand">Mi Biblioteca</span>
+        <span class="navbar-brand">LIBROS</span>
     </div>
 </nav>
 
-
 <main class="contenedor">
-
-    <p class="subtitulo">
-        Explora todos los libros disponibles en nuestra biblioteca.
-    </p>
 
     <div class="busqueda">
         <input
@@ -226,11 +225,6 @@
     </div>
 
 </main>
-
-<footer>
-    <p> Mi Biblioteca | De libros</p>
-    
-</footer>
 
 <script>
 
@@ -319,7 +313,7 @@
 
             const portada = libro.imagen_url
                 ? escaparHTML(libro.imagen_url)
-                : 'https://placehold.co/300x420/e9edf5/35445e?text=Libro';
+                : 'https://placehold.co/300x420/F1E4DA/985C68?text=Libro';
 
             return `
                 <article class="libro">
@@ -328,7 +322,7 @@
                         class="portada"
                         src="${portada}"
                         alt="Portada de ${titulo}"
-                        onerror="this.onerror=null;this.src='https://placehold.co/300x420/e9edf5/35445e?text=Libro';"
+                        onerror="this.onerror=null;this.src='https://placehold.co/300x420/F1E4DA/985C68?text=Libro';"
                     >
 
                     <div class="libro-info">
@@ -344,7 +338,7 @@
                         </span>
 
                         <p class="anio">
-                             Año de publicación: ${anio}
+                            Año de publicación: ${anio}
                         </p>
 
                     </div>
