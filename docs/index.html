@@ -339,12 +339,12 @@
 
                     <div class="mb-3">
                         <label class="form-label">Año de publicación</label>
-                        <input type="number" class="form-control" id="anio_publicacion" min="0" max="2100" required>
+                        <input type="number" class="form-control" id="anio_publicacion" min="-3000" max="2100" required>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">URL de la portada</label>
-                        <input type="url" class="form-control" id="imagen_url" placeholder="https://ejemplo.com/portada.jpg">
+                        <label class="form-label">URL o ruta de la portada</label>
+                        <input type="text" class="form-control" id="imagen_url" placeholder="https://ejemplo.com/portada.jpg o covers/portada.jpg">
                     </div>
 
                     <div class="d-flex justify-content-end gap-2">
@@ -364,85 +364,44 @@
     </div>
 </div>
 
+<footer>
+    <p>Catálogo de libros | Los cambios se guardan en este navegador</p>
+</footer>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-    let libros = [];
+    const STORAGE_KEY = 'api_libros_pf_catalogo_v1';
 
-    const esLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const API_URL = '/api/libros';
+    let libros = [];
 
     const catalogo = document.getElementById('catalogo');
     const buscar = document.getElementById('buscar');
     const filtroGenero = document.getElementById('filtroGenero');
     const contador = document.getElementById('contador');
-
-    const modal = new bootstrap.Modal(document.getElementById('modalLibro'));
     const formulario = document.getElementById('formularioLibro');
 
+    const modal = bootstrap.Modal.getOrCreateInstance(
+        document.getElementById('modalLibro')
+    );
+
+    const portadaPredeterminada =
+        'https://placehold.co/300x420/F1E4DA/985C68?text=Libro';
+
     function obtenerId(libro) {
-        return libro.id ?? libro._id?.$oid ?? libro._id ?? '';
-    }
-
-    function obtenerPortada(imagen) {
-        if (!imagen) {
-            return 'https://placehold.co/300x420/F1E4DA/985C68?text=Libro';
+        if (libro.id !== undefined && libro.id !== null) {
+            return String(libro.id);
         }
 
-        if (imagen.includes('127.0.0.1') || imagen.includes('localhost')) {
-            const nombre = imagen.split('/').pop().split('?')[0];
-            return 'covers/' + nombre;
+        if (libro._id && typeof libro._id === 'object' && libro._id.$oid) {
+            return String(libro._id.$oid);
         }
 
-        return imagen;
-    }
-
-    async function cargarLibros() {
-        try {
-            const respuesta = await fetch(esLocal ? API_URL : 'libros.json');
-
-            if (!respuesta.ok) {
-                throw new Error('No se pudieron consultar los libros');
-            }
-
-            libros = await respuesta.json();
-
-            cargarGeneros();
-            filtrarLibros();
-
-        } catch (error) {
-            catalogo.innerHTML = `
-                <div class="mensaje">
-                    <h3>No se pudo cargar el catálogo</h3>
-                    <p>Verifica que el archivo libros.json esté disponible.</p>
-                    <button class="btn btn-agregar" onclick="cargarLibros()">
-                        Intentar nuevamente
-                    </button>
-                </div>
-            `;
-
-            contador.textContent = 'Error al consultar los libros.';
-            console.error(error);
+        if (libro._id !== undefined && libro._id !== null) {
+            return String(libro._id);
         }
-    }
 
-    function cargarGeneros() {
-        const generoActual = filtroGenero.value;
-
-        const generos = [...new Set(
-            libros.map(libro => libro.genero).filter(Boolean)
-        )];
-
-        filtroGenero.innerHTML = '<option value="">Todos los géneros</option>';
-
-        generos.forEach(genero => {
-            const opcion = document.createElement('option');
-            opcion.value = genero;
-            opcion.textContent = genero;
-            filtroGenero.appendChild(opcion);
-        });
-
-        filtroGenero.value = generos.includes(generoActual) ? generoActual : '';
+        return '';
     }
 
     function escaparHTML(valor) {
@@ -453,6 +412,122 @@
             '"': '&quot;',
             "'": '&#039;'
         })[caracter]);
+    }
+
+    function obtenerPortada(imagen) {
+        if (!imagen) {
+            return portadaPredeterminada;
+        }
+
+        imagen = String(imagen).trim();
+
+        if (
+            imagen.includes('127.0.0.1:8001/storage/') ||
+            imagen.includes('localhost:8001/storage/')
+        ) {
+            const nombre = imagen.split('/').pop().split('?')[0];
+            return './covers/' + nombre;
+        }
+
+        if (imagen.startsWith('covers/')) {
+            return './' + imagen;
+        }
+
+        return imagen;
+    }
+
+    function guardarLibros() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(libros));
+            return true;
+        } catch (error) {
+            console.error(error);
+            alert('No se pudieron guardar los cambios en este navegador.');
+            return false;
+        }
+    }
+
+    async function cargarLibros() {
+        try {
+            const guardados = localStorage.getItem(STORAGE_KEY);
+
+            if (guardados !== null) {
+                libros = JSON.parse(guardados);
+
+                if (!Array.isArray(libros)) {
+                    throw new Error('Los datos guardados no son válidos.');
+                }
+            } else {
+                const respuesta = await fetch('./libros.json', {
+                    cache: 'no-store'
+                });
+
+                if (!respuesta.ok) {
+                    throw new Error('No se pudo cargar el archivo libros.json.');
+                }
+
+                const datos = await respuesta.json();
+
+                libros = Array.isArray(datos)
+                    ? datos
+                    : datos.data || datos.libros || [];
+
+                if (!Array.isArray(libros)) {
+                    throw new Error('El archivo libros.json no contiene una lista válida.');
+                }
+
+                libros = libros.map((libro, indice) => ({
+                    ...libro,
+                    id: obtenerId(libro) || `libro-inicial-${indice + 1}`
+                }));
+
+                if (!guardarLibros()) {
+                    throw new Error('No se pudieron guardar los libros iniciales.');
+                }
+            }
+
+            cargarGeneros();
+            filtrarLibros();
+
+        } catch (error) {
+            console.error(error);
+
+            catalogo.innerHTML = `
+                <div class="mensaje">
+                    <h3>No se pudo cargar el catálogo</h3>
+                    <p>Comprueba que el archivo libros.json esté dentro de la carpeta docs.</p>
+                    <button class="btn btn-agregar" onclick="cargarLibros()">
+                        Intentar nuevamente
+                    </button>
+                </div>
+            `;
+
+            contador.textContent = 'Error al cargar los libros.';
+        }
+    }
+
+    function cargarGeneros() {
+        const generoActual = filtroGenero.value;
+
+        const generos = [...new Set(
+            libros
+                .map(libro => libro.genero)
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b, 'es'));
+
+        filtroGenero.innerHTML =
+            '<option value="">Todos los géneros</option>';
+
+        generos.forEach(genero => {
+            const opcion = document.createElement('option');
+            opcion.value = genero;
+            opcion.textContent = genero;
+            filtroGenero.appendChild(opcion);
+        });
+
+        filtroGenero.value = generos.includes(generoActual)
+            ? generoActual
+            : '';
     }
 
     function mostrarLibros(lista) {
@@ -472,10 +547,15 @@
             const titulo = escaparHTML(libro.titulo || 'Sin título');
             const autor = escaparHTML(libro.autor || 'Autor desconocido');
             const genero = escaparHTML(libro.genero || 'Sin género');
-            const anio = escaparHTML(String(libro.anio_publicacion || 'No disponible'));
+            const anio = escaparHTML(
+                libro.anio_publicacion ?? 'No disponible'
+            );
 
-            const portada = escaparHTML(obtenerPortada(libro.imagen_url));
-            const id = escaparHTML(String(obtenerId(libro)));
+            const portada = escaparHTML(
+                obtenerPortada(libro.imagen_url)
+            );
+
+            const id = escaparHTML(obtenerId(libro));
 
             return `
                 <article class="libro">
@@ -484,7 +564,7 @@
                         class="portada"
                         src="${portada}"
                         alt="Portada de ${titulo}"
-                        onerror="this.onerror=null;this.src='https://placehold.co/300x420/F1E4DA/985C68?text=Libro';"
+                        onerror="this.onerror=null;this.src='${portadaPredeterminada}';"
                     >
 
                     <div class="libro-info">
@@ -500,11 +580,17 @@
                         </p>
 
                         <div class="acciones">
-                            <button class="btn btn-editar" onclick="editarLibro('${id}')">
+                            <button
+                                class="btn btn-editar"
+                                data-action="editar"
+                                data-id="${id}">
                                 Editar
                             </button>
 
-                            <button class="btn btn-eliminar" onclick="eliminarLibro('${id}')">
+                            <button
+                                class="btn btn-eliminar"
+                                data-action="eliminar"
+                                data-id="${id}">
                                 Eliminar
                             </button>
                         </div>
@@ -520,9 +606,11 @@
         const genero = filtroGenero.value;
 
         const resultado = libros.filter(libro => {
+            const titulo = (libro.titulo || '').toLowerCase();
+            const autor = (libro.autor || '').toLowerCase();
+
             const coincideTexto =
-                (libro.titulo || '').toLowerCase().includes(texto) ||
-                (libro.autor || '').toLowerCase().includes(texto);
+                titulo.includes(texto) || autor.includes(texto);
 
             const coincideGenero =
                 !genero || libro.genero === genero;
@@ -534,27 +622,23 @@
     }
 
     function abrirFormulario() {
-        if (!esLocal) {
-            alert('Para agregar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
-            return;
-        }
-
         formulario.reset();
 
         document.getElementById('libroId').value = '';
-        document.getElementById('tituloModal').textContent = 'Agregar libro';
-        document.getElementById('btnGuardar').textContent = 'Guardar libro';
+
+        document.getElementById('tituloModal').textContent =
+            'Agregar libro';
+
+        document.getElementById('btnGuardar').textContent =
+            'Guardar libro';
 
         modal.show();
     }
 
     function editarLibro(id) {
-        if (!esLocal) {
-            alert('Para editar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
-            return;
-        }
-
-        const libro = libros.find(item => String(obtenerId(item)) === String(id));
+        const libro = libros.find(
+            item => obtenerId(item) === String(id)
+        );
 
         if (!libro) {
             alert('No se encontró el libro.');
@@ -565,22 +649,24 @@
         document.getElementById('titulo').value = libro.titulo || '';
         document.getElementById('autor').value = libro.autor || '';
         document.getElementById('genero').value = libro.genero || '';
-        document.getElementById('anio_publicacion').value = libro.anio_publicacion || '';
-        document.getElementById('imagen_url').value = libro.imagen_url || '';
 
-        document.getElementById('tituloModal').textContent = 'Editar libro';
-        document.getElementById('btnGuardar').textContent = 'Actualizar libro';
+        document.getElementById('anio_publicacion').value =
+            libro.anio_publicacion ?? '';
+
+        document.getElementById('imagen_url').value =
+            libro.imagen_url || '';
+
+        document.getElementById('tituloModal').textContent =
+            'Editar libro';
+
+        document.getElementById('btnGuardar').textContent =
+            'Actualizar libro';
 
         modal.show();
     }
 
-    formulario.addEventListener('submit', async function(event) {
+    formulario.addEventListener('submit', function(event) {
         event.preventDefault();
-
-        if (!esLocal) {
-            alert('Para guardar cambios desde GitHub Pages necesitas publicar tu API de Laravel.');
-            return;
-        }
 
         const id = document.getElementById('libroId').value;
 
@@ -588,57 +674,61 @@
             titulo: document.getElementById('titulo').value.trim(),
             autor: document.getElementById('autor').value.trim(),
             genero: document.getElementById('genero').value.trim(),
-            anio_publicacion: Number(document.getElementById('anio_publicacion').value),
-            imagen_url: document.getElementById('imagen_url').value.trim() || null
+            anio_publicacion: Number(
+                document.getElementById('anio_publicacion').value
+            ),
+            imagen_url:
+                document.getElementById('imagen_url').value.trim() || null
         };
 
-        const boton = document.getElementById('btnGuardar');
-        boton.disabled = true;
-
-        try {
-            const respuesta = await fetch(
-                id ? `${API_URL}/${encodeURIComponent(id)}` : API_URL,
-                {
-                    method: id ? 'PUT' : 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(datos)
-                }
-            );
-
-            const resultado = await respuesta.json();
-
-            if (!respuesta.ok) {
-                const errores = resultado.errors
-                    ? Object.values(resultado.errors).flat().join('\n')
-                    : resultado.message || 'No se pudo guardar el libro.';
-
-                throw new Error(errores);
-            }
-
-            modal.hide();
-
-            alert(id ? 'Libro actualizado correctamente.' : 'Libro agregado correctamente.');
-
-            await cargarLibros();
-
-        } catch (error) {
-            alert(error.message);
-            console.error(error);
-        } finally {
-            boton.disabled = false;
-        }
-    });
-
-    async function eliminarLibro(id) {
-        if (!esLocal) {
-            alert('Para eliminar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
+        if (!datos.titulo || !datos.autor || !datos.genero) {
+            alert('Completa todos los campos obligatorios.');
             return;
         }
 
-        const libro = libros.find(item => String(obtenerId(item)) === String(id));
+        if (id) {
+            const indice = libros.findIndex(
+                libro => obtenerId(libro) === String(id)
+            );
+
+            if (indice === -1) {
+                alert('No se encontró el libro que deseas editar.');
+                return;
+            }
+
+            libros[indice] = {
+                ...libros[indice],
+                ...datos
+            };
+
+        } else {
+            datos.id = window.crypto?.randomUUID
+                ? crypto.randomUUID()
+                : `nuevo-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+            libros.push(datos);
+        }
+
+        if (!guardarLibros()) {
+            return;
+        }
+
+        cargarGeneros();
+        filtrarLibros();
+        modal.hide();
+        formulario.reset();
+
+        alert(
+            id
+                ? 'Libro actualizado correctamente.'
+                : 'Libro agregado correctamente.'
+        );
+    });
+
+    function eliminarLibro(id) {
+        const libro = libros.find(
+            item => obtenerId(item) === String(id)
+        );
 
         if (!libro) {
             alert('No se encontró el libro.');
@@ -653,32 +743,40 @@
             return;
         }
 
-        try {
-            const respuesta = await fetch(
-                `${API_URL}/${encodeURIComponent(id)}`,
-                {
-                    method: 'DELETE',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                }
-            );
+        const librosAnteriores = [...libros];
 
-            const resultado = await respuesta.json();
+        libros = libros.filter(
+            item => obtenerId(item) !== String(id)
+        );
 
-            if (!respuesta.ok) {
-                throw new Error(resultado.message || 'No se pudo eliminar el libro.');
-            }
-
-            alert('Libro eliminado correctamente.');
-
-            await cargarLibros();
-
-        } catch (error) {
-            alert(error.message);
-            console.error(error);
+        if (!guardarLibros()) {
+            libros = librosAnteriores;
+            return;
         }
+
+        cargarGeneros();
+        filtrarLibros();
+
+        alert('Libro eliminado correctamente.');
     }
+
+    catalogo.addEventListener('click', function(event) {
+        const boton = event.target.closest('button[data-action]');
+
+        if (!boton) {
+            return;
+        }
+
+        const id = boton.dataset.id;
+
+        if (boton.dataset.action === 'editar') {
+            editarLibro(id);
+        }
+
+        if (boton.dataset.action === 'eliminar') {
+            eliminarLibro(id);
+        }
+    });
 
     buscar.addEventListener('input', filtrarLibros);
     filtroGenero.addEventListener('change', filtrarLibros);
