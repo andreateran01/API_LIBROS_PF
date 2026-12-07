@@ -369,18 +369,37 @@
 <script>
     let libros = [];
 
+    const esLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const API_URL = '/api/libros';
+
     const catalogo = document.getElementById('catalogo');
     const buscar = document.getElementById('buscar');
     const filtroGenero = document.getElementById('filtroGenero');
     const contador = document.getElementById('contador');
 
     const modal = new bootstrap.Modal(document.getElementById('modalLibro'));
-
     const formulario = document.getElementById('formularioLibro');
+
+    function obtenerId(libro) {
+        return libro.id ?? libro._id?.$oid ?? libro._id ?? '';
+    }
+
+    function obtenerPortada(imagen) {
+        if (!imagen) {
+            return 'https://placehold.co/300x420/F1E4DA/985C68?text=Libro';
+        }
+
+        if (imagen.includes('127.0.0.1') || imagen.includes('localhost')) {
+            const nombre = imagen.split('/').pop().split('?')[0];
+            return 'covers/' + nombre;
+        }
+
+        return imagen;
+    }
 
     async function cargarLibros() {
         try {
-            const respuesta = await fetch('/api/libros');
+            const respuesta = await fetch(esLocal ? API_URL : 'libros.json');
 
             if (!respuesta.ok) {
                 throw new Error('No se pudieron consultar los libros');
@@ -395,7 +414,7 @@
             catalogo.innerHTML = `
                 <div class="mensaje">
                     <h3>No se pudo cargar el catálogo</h3>
-                    <p>Verifica que la API de libros esté funcionando.</p>
+                    <p>Verifica que el archivo libros.json esté disponible.</p>
                     <button class="btn btn-agregar" onclick="cargarLibros()">
                         Intentar nuevamente
                     </button>
@@ -455,11 +474,8 @@
             const genero = escaparHTML(libro.genero || 'Sin género');
             const anio = escaparHTML(String(libro.anio_publicacion || 'No disponible'));
 
-            const portada = libro.imagen_url
-                ? escaparHTML(libro.imagen_url)
-                : 'https://placehold.co/300x420/F1E4DA/985C68?text=Libro';
-
-            const id = escaparHTML(libro.id);
+            const portada = escaparHTML(obtenerPortada(libro.imagen_url));
+            const id = escaparHTML(String(obtenerId(libro)));
 
             return `
                 <article class="libro">
@@ -518,6 +534,11 @@
     }
 
     function abrirFormulario() {
+        if (!esLocal) {
+            alert('Para agregar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
+            return;
+        }
+
         formulario.reset();
 
         document.getElementById('libroId').value = '';
@@ -528,14 +549,19 @@
     }
 
     function editarLibro(id) {
-        const libro = libros.find(item => String(item.id) === String(id));
+        if (!esLocal) {
+            alert('Para editar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
+            return;
+        }
+
+        const libro = libros.find(item => String(obtenerId(item)) === String(id));
 
         if (!libro) {
             alert('No se encontró el libro.');
             return;
         }
 
-        document.getElementById('libroId').value = libro.id;
+        document.getElementById('libroId').value = obtenerId(libro);
         document.getElementById('titulo').value = libro.titulo || '';
         document.getElementById('autor').value = libro.autor || '';
         document.getElementById('genero').value = libro.genero || '';
@@ -551,6 +577,11 @@
     formulario.addEventListener('submit', async function(event) {
         event.preventDefault();
 
+        if (!esLocal) {
+            alert('Para guardar cambios desde GitHub Pages necesitas publicar tu API de Laravel.');
+            return;
+        }
+
         const id = document.getElementById('libroId').value;
 
         const datos = {
@@ -562,12 +593,11 @@
         };
 
         const boton = document.getElementById('btnGuardar');
-
         boton.disabled = true;
 
         try {
             const respuesta = await fetch(
-                id ? `/api/libros/${encodeURIComponent(id)}` : '/api/libros',
+                id ? `${API_URL}/${encodeURIComponent(id)}` : API_URL,
                 {
                     method: id ? 'PUT' : 'POST',
                     headers: {
@@ -603,7 +633,12 @@
     });
 
     async function eliminarLibro(id) {
-        const libro = libros.find(item => String(item.id) === String(id));
+        if (!esLocal) {
+            alert('Para eliminar libros desde GitHub Pages necesitas publicar tu API de Laravel.');
+            return;
+        }
+
+        const libro = libros.find(item => String(obtenerId(item)) === String(id));
 
         if (!libro) {
             alert('No se encontró el libro.');
@@ -620,7 +655,7 @@
 
         try {
             const respuesta = await fetch(
-                `/api/libros/${encodeURIComponent(id)}`,
+                `${API_URL}/${encodeURIComponent(id)}`,
                 {
                     method: 'DELETE',
                     headers: {
