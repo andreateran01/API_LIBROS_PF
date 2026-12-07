@@ -9,39 +9,60 @@ use Illuminate\Http\JsonResponse;
 
 class LibroController extends Controller
 {
-    public function index(){
+    public function index(): JsonResponse
+    {
         $libros = Libro::all();
-        return response()->json($libros,200);
+
+        return response()->json($libros, 200);
     }
 
-    public function store(Request $request): JsonResponse{
-        $libro = Libro::create($request->all());
+    public function store(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'titulo' => 'required|string|max:255',
+            'autor' => 'required|string|max:255',
+            'genero' => 'required|string|max:255',
+            'anio_publicacion' => 'required|integer|min:0|max:2100',
+            'imagen_url' => 'nullable|url'
+        ]);
+
+        $libro = Libro::create($datos);
+
         return response()->json($libro, 201);
     }
 
-    public function show($id): JsonResponse{
+    public function show($id): JsonResponse
+    {
         $libro = Libro::findOrFail($id);
-        if(!$libro){
-            return response()->json(['message' => 'Libro no encontrado'], 404);
-        }
+
         return response()->json($libro, 200);
     }
 
-    public function update(Request $request, $id): JsonResponse{
+    public function update(Request $request, $id): JsonResponse
+    {
         $libro = Libro::findOrFail($id);
-        if(!$libro){
-            return response()->json(['message' => 'Libro no encontrado'], 404);
-        }
-        $libro->update($request->all());
+
+        $datos = $request->validate([
+            'titulo' => 'required|string|max:255',
+            'autor' => 'required|string|max:255',
+            'genero' => 'required|string|max:255',
+            'anio_publicacion' => 'required|integer|min:0|max:2100',
+            'imagen_url' => 'nullable|url'
+        ]);
+
+        $libro->update($datos);
+
         return response()->json($libro, 200);
     }
 
-    public function destroy($id): JsonResponse{
+    public function destroy($id): JsonResponse
+    {
         $libro = Libro::findOrFail($id);
-        if(!$libro){
-            return response()->json(['message' => 'Libro no encontrado'], 404);
-        }
+
         $libro->delete();
-        return response()->json(['message' => 'Libro eliminado'], 200);
+
+        return response()->json([
+            'message' => 'Libro eliminado correctamente'
+        ], 200);
     }
 }
