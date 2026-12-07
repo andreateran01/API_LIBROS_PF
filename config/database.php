@@ -43,6 +43,11 @@ return [
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
         ],
+        'mongodb' => [
+    'driver' => 'mongodb',
+    'dsn' => env('MONGODB_URI'),
+    'database' => env('MONGODB_DATABASE', 'laravel_app'),
+],
 
         'mysql' => [
             'driver' => 'mysql',
